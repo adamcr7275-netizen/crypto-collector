@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Multi-Crypto Faucet Collector</title>
+<style>
+:root{font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;color:#e9eef8;background:#0c1220}
+*{box-sizing:border-box}body{margin:0;padding:28px 16px 56px;background:radial-gradient(circle at 10% 0%,#1b3150 0,transparent 34%),#0c1220}
+main{max-width:1050px;margin:auto}.top{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}
+h1{font-size:clamp(25px,4vw,36px);margin:0 0 6px}.muted{color:#9eacc3}.pill{border:1px solid #36516f;border-radius:999px;padding:7px 12px;color:#a9d5ff;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:24px 0}
+.card,.panel{background:#141e30;border:1px solid #263750;border-radius:16px;padding:17px}
+.metric{font-size:23px;font-weight:750;margin-top:8px}.label{font-size:12px;color:#9eacc3;text-transform:uppercase;letter-spacing:.08em}
+.layout{display:grid;grid-template-columns:340px 1fr;gap:16px}.panel h2{font-size:17px;margin:0 0 16px}
+label{display:block;font-size:13px;color:#b9c7da;margin:12px 0 6px}
+input,select{width:100%;border:1px solid #344863;background:#0e1726;color:#edf4ff;border-radius:9px;padding:11px;font:inherit}
+button{border:0;border-radius:9px;padding:10px 14px;font-weight:650;cursor:pointer;background:#6bb7ff;color:#081321}
+button.secondary{background:#253650;color:#dceaff}button.danger{background:#482b36;color:#ffdce4}
+button:disabled{opacity:.45;cursor:not-allowed}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:12px 8px;border-bottom:1px solid #29384d;vertical-align:middle}th{color:#9eacc3;font-weight:600}
+.coin{font-weight:750;color:#9fd2ff}.small{font-size:12px;color:#9eacc3}.due{color:#a7e8bd}.soon{color:#ffd48b}
+a{color:#8bcaff;word-break:break-all}.empty{padding:28px;text-align:center;color:#9eacc3}
+.notice{border:1px solid #725d32;background:#2a2519;color:#ffe5aa;padding:12px 14px;border-radius:12px;margin:16px 0;font-size:13px;line-height:1.5}
+.toolbar{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+@media(max-width:780px){.grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}}@media(max-width:420px){.grid{grid-template-columns:1fr 1fr}.card{padding:13px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div><h1>Multi-Crypto Faucet Collector</h1><div class="muted">Track faucets, claim intervals and rewards in one place.</div></div>
+    <span class="pill">LOCAL • NO DEPOSIT • NO WALLET KEYS</span>
+  </div>
+  <div class="notice"><b>How automation works:</b> this version tracks due times and rewards, and can send browser reminders. It does not auto-claim from websites. Actual automated claims require a documented API and explicit permission from each faucet. Never enter seed phrases or private keys here.</div>
+  <section class="grid">
+    <div class="card"><div class="label">Faucets tracked</div><div class="metric" id="metricCount">0</div></div>
+    <div class="card"><div class="label">Claims recorded</div><div class="metric" id="metricClaims">0</div></div>
+    <div class="card"><div class="label">Coins tracked</div><div class="metric" id="metricCoins">0</div></div>
+    <div class="card"><div class="label">Next due</div><div class="metric" id="metricDue">—</div></div>
+  </section>
+  <div class="layout">
+    <section class="panel">
+      <h2 id="formTitle">Add a faucet</h2>
+      <form id="faucetForm">
+        <input type="hidden" id="editId">
+        <label for="name">Faucet name</label><input id="name" required maxlength="60" placeholder="Example Faucet">
+        <label for="coin">Payout coin</label>
+        <select id="coin"><option>BTC</option><option>LTC</option><option>DOGE</option><option>USDT</option><option>ETH</option><option>TRX</option><option>BNB</option><option>Other</option></select>
+        <label for="url">Faucet website URL (HTTPS)</label><input id="url" type="url" required placeholder="https://example.com">
+        <label for="interval">Claim interval (minutes)</label><input id="interval" type="number" min="1" max="10080" value="60" required>
+        <div class="actions"><button type="submit" id="saveBtn">Add faucet</button><button type="button" class="secondary" id="cancelEdit" hidden>Cancel</button></div>
+      </form>
+      <hr style="border:0;border-top:1px solid #29384d;margin:20px 0">
+      <h2>Data tools</h2>
+      <div class="actions"><button class="secondary" id="notifyBtn" type="button">Enable reminders</button><button class="secondary" id="exportBtn" type="button">Export JSON</button><button class="danger" id="clearBtn" type="button">Clear all data</button></div>
+      <p class="small" id="notifyStatus">Reminders appear while this page is open and notification permission is enabled.</p>
+    </section>
+    <section class="panel">
+      <div class="toolbar"><h2 style="margin:0">Your faucets</h2><select id="filter" style="max-width:145px"><option value="ALL">All coins</option><option>BTC</option><option>LTC</option><option>DOGE</option><option>USDT</option><option>ETH</option><option>TRX</option><option>BNB</option></select></div>
+      <div class="tablewrap"><table><thead><tr><th>Faucet</th><th>Coin</th><th>Next claim</th><th>Rewards</th><th>Actions</th></tr></thead><tbody id="faucetRows"></tbody></table></div>
+      <div id="empty" class="empty">No faucets yet. Add your first faucet using the form.</div>
+    </section>
+  </div>
+  <section class="panel" style="margin-top:16px">
+    <h2>Reward history</h2><div id="history" class="small">No claims recorded yet.</div>
+  </section>
+  <p class="small" style="margin-top:18px">Data is stored in this browser on this device using localStorage. Export a backup regularly. Clearing browser data may erase your records.</p>
+</main>
+<script>
+const KEY='multiCryptoFaucetCollector_v1';
+let state=load();
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{faucets:[],history:[]}}catch{return {faucets:[],history:[]}}}
+function save(){localStorage.setItem(KEY,JSON.stringify(state));render()}
+function id(){return crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random()}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function fmt(ms){if(ms<=Date.now())return 'Due now';let m=Math.ceil((ms-Date.now())/60000);return m>=60?`${Math.floor(m/60)}h ${m%60}m`:`${m}m`}
+function render(){
+ const filter=document.getElementById('filter').value;
+ const fs=state.faucets.filter(f=>filter==='ALL'||f.coin===filter);
+ document.getElementById('metricCount').textContent=state.faucets.length;
+ document.getElementById('metricClaims').textContent=state.history.length;
+ document.getElementById('metricCoins').textContent=new Set(state.faucets.map(f=>f.coin)).size;
+ const due=state.faucets.map(f=>f.nextAt).sort((a,b)=>a-b)[0];
+ document.getElementById('metricDue').textContent=due?fmt(due):'—';
+ const body=document.getElementById('faucetRows');body.innerHTML='';
+ document.getElementById('empty').hidden=fs.length>0;
+ fs.forEach(f=>{
+  const tr=document.createElement('tr');
+  tr.innerHTML=`<td><b>${esc(f.name)}</b><br><a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">Open faucet ↗</a><br><span class="small">${f.interval} min interval</span></td><td class="coin">${esc(f.coin)}</td><td class="${f.nextAt<=Date.now()?'due':'soon'}">${fmt(f.nextAt)}</td><td>${Number(f.total||0).toPrecision(6)} ${esc(f.coin)}</td><td><div class="actions"><button class="secondary" data-claim="${f.id}">Record claim</button><button class="secondary" data-edit="${f.id}">Edit</button><button class="danger" data-delete="${f.id}">Delete</button></div></td>`;
+  body.appendChild(tr);
+ });
+ const hist=document.getElementById('history');
+ hist.innerHTML=state.history.length?state.history.slice().reverse().slice(0,30).map(h=>`<div style="padding:8px 0;border-bottom:1px solid #29384d">${new Date(h.at).toLocaleString()} — <b>${esc(h.name)}</b>: +${Number(h.amount).toPrecision(8)} ${esc(h.coin)}</div>`).join(''):'No claims recorded yet.';
+}
+document.getElementById('faucetForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ const name=document.getElementById('name').value.trim(),coin=document.getElementById('coin').value,url=document.getElementById('url').value.trim(),interval=Number(document.getElementById('interval').value),edit=document.getElementById('editId').value;
+ try{const u=new URL(url);if(u.protocol!=='https:')throw Error()}catch{alert('Enter a valid HTTPS URL.');return}
+ if(!name||!Number.isInteger(interval)||interval<1||interval>10080){alert('Check the name and interval (1–10080 minutes).');return}
+ if(edit){const f=state.faucets.find(x=>x.id===edit);if(f){Object.assign(f,{name,coin,url,interval});}}
+ else state.faucets.push({id:id(),name,coin,url,interval,total:0,nextAt:Date.now()+interval*60000,lastNotice:0});
+ resetForm();save();
+});
+function resetForm(){document.getElementById('faucetForm').reset();document.getElementById('editId').value='';document.getElementById('formTitle').textContent='Add a faucet';document.getElementById('saveBtn').textContent='Add faucet';document.getElementById('cancelEdit').hidden=true}
+document.getElementById('cancelEdit').onclick=resetForm;
+document.getElementById('filter').onchange=render;
+document.getElementById('faucetRows').addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const f=state.faucets.find(x=>x.id===b.dataset.claim||x.id===b.dataset.edit||x.id===b.dataset.delete);if(!f)return;
+ if(b.dataset.claim){
+  const amount=Number(prompt(`Enter the actual ${f.coin} reward received:`));if(!Number.isFinite(amount)||amount<=0)return;
+  f.total=(f.total||0)+amount;f.nextAt=Date.now()+f.interval*60000;f.lastNotice=0;
+  state.history.push({name:f.name,coin:f.coin,amount,at:Date.now()});save();
+ }else if(b.dataset.edit){
+  document.getElementById('name').value=f.name;document.getElementById('coin').value=f.coin;document.getElementById('url').value=f.url;document.getElementById('interval').value=f.interval;document.getElementById('editId').value=f.id;document.getElementById('formTitle').textContent='Edit faucet';document.getElementById('saveBtn').textContent='Save changes';document.getElementById('cancelEdit').hidden=false;window.scrollTo({top:0,behavior:'smooth'});
+ }else if(b.dataset.delete&&confirm(`Delete ${f.name}?`)){state.faucets=state.faucets.filter(x=>x.id!==f.id);save()}
+});
+document.getElementById('notifyBtn').onclick=async()=>{
+ if(!('Notification'in window)){alert('Browser notifications are not supported.');return}
+ const p=await Notification.requestPermission();document.getElementById('notifyStatus').textContent='Notification permission: '+p;
+};
+document.getElementById('exportBtn').onclick=()=>{
+ const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='faucet-collector-backup.json';a.click();URL.revokeObjectURL(a.href);
+};
+document.getElementById('clearBtn').onclick=()=>{if(confirm('Permanently clear all local faucets and history?')){state={faucets:[],history:[]};save()}};
+function checkDue(){
+ if('Notification'in window&&Notification.permission==='granted'){
+  state.faucets.forEach(f=>{if(f.nextAt<=Date.now()&&Date.now()-(f.lastNotice||0)>3600000){new Notification('Faucet claim reminder',{body:`${f.name} (${f.coin}) may be due. Open the faucet and follow its rules.`});f.lastNotice=Date.now()}});
+  localStorage.setItem(KEY,JSON.stringify(state));
+ }
+ render();
+}
+render();setInterval(checkDue,30000);
+</script>
+</body>
+</html>
